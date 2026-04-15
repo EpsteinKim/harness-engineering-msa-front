@@ -25,3 +25,8 @@ dist-ssr
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local env files (keep .env.sample tracked as template)
+.env
+.env.*
+!.env.sample
