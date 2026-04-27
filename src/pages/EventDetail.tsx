@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { seatsApi } from '../api/api';
-import { ApiError, type SeatMapEntry, type SectionAvailabilityResponse } from '../api/types';
+import { eventsApi, seatsApi } from '../api/api';
+import {
+    ApiError,
+    type SeatMapEntry,
+    type SeatSelectionType,
+    type SectionAvailabilityResponse,
+} from '../api/types';
 import SectionList from '../components/SectionList';
 import SeatMap from '../components/SeatMap';
+import { usePolling } from '../hooks/usePolling';
 
 export default function EventDetail() {
     const { eventId } = useParams<{ eventId: string }>();
     const [sections, setSections] = useState<SectionAvailabilityResponse[]>([]);
     const [seats, setSeats] = useState<SeatMapEntry[]>([]);
+    const [seatSelectionType, setSeatSelectionType] = useState<SeatSelectionType | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selectedSection, setSelectedSection] = useState<string | null>(null);
@@ -21,13 +28,15 @@ export default function EventDetail() {
             setLoading(true);
             setError(null);
             try {
-                const [sec, sm] = await Promise.all([
+                const [sec, sm, ev] = await Promise.all([
                     seatsApi.sections(eventId),
                     seatsApi.map(eventId),
+                    eventsApi.get(eventId),
                 ]);
                 if (cancelled) return;
                 setSections(sec);
                 setSeats(sm);
+                setSeatSelectionType(ev.seatSelectionType);
             } catch (e) {
                 if (cancelled) return;
                 setError(e instanceof ApiError ? e.message : '좌석 정보를 불러오지 못했습니다');
@@ -39,6 +48,13 @@ export default function EventDetail() {
             cancelled = true;
         };
     }, [eventId]);
+
+    /* 좌석 맵 10초 폴링 — 다른 사용자의 선점/예약 실시간 반영 */
+    const seatFetcher = useCallback(() => seatsApi.map(eventId!), [eventId]);
+    usePolling(seatFetcher, 10_000, {
+        enabled: !loading && !!eventId,
+        onSuccess: (fresh) => setSeats(fresh),
+    });
 
     const filteredSeats = useMemo(
         () => (selectedSection ? seats.filter((s) => s.section === selectedSection) : seats),
@@ -115,7 +131,9 @@ export default function EventDetail() {
                     </h3>
                     <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                         <LegendDot className="bg-blue-400" label="선택 가능" />
-                        <LegendDot className="bg-amber-400" label="선점됨" />
+                        {seatSelectionType === 'SEAT_PICK' && (
+                            <LegendDot className="bg-amber-400" label="선점됨" />
+                        )}
                         <LegendDot className="bg-slate-400" label="예약 완료" />
                     </div>
                 </div>
@@ -127,6 +145,7 @@ export default function EventDetail() {
                     <SeatMap
                         seats={filteredSeats}
                         selectedSeatId={selectedSeatId}
+                        seatSelectionType={seatSelectionType ?? undefined}
                         onSelect={handleSeatSelect}
                     />
                 </div>

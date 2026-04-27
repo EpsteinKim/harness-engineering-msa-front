@@ -2,7 +2,8 @@
 
 - **시작일**: 2026-04-15
 - **담당**: operator + claude
-- **상태**: Implementation Complete · Phase 3 (문서 정합·마감) 진행 중
+- **상태**: Completed
+- **완료일**: 2026-04-23
 - **관련 백엔드 계획**: [../../../../backend/docs/exec-plans/active/event-listing-api.md](../../../../backend/docs/exec-plans/active/event-listing-api.md)
 - **원격 저장소**: https://github.com/EpsteinKim/harness-engineering-msa-front
 
@@ -34,10 +35,10 @@
 
 ### 🔜 남은 일
 
-- [ ] 본 문서를 `completed/`로 이동 + `completed/index.md`에 등록 (백엔드 `event-listing-api.md` 마감과 함께 관리자가 조율)
-- [ ] `docs/service-specs/index.md`의 페이지 명세 상세화 (API 입출력 예시, 에러 코드별 UX)
-- [ ] Phase 3 테스트 도입 계획 분리 신규 exec-plan으로 — Vitest 단위 테스트, Playwright E2E, 배포 파이프라인
-- [ ] 404 페이지 + 와일드카드 Route
+- [x] 404 페이지 + 와일드카드 Route — `src/pages/NotFound.tsx` + `App.tsx` `path="*"` 추가
+- [x] `docs/service-specs/index.md`의 페이지 명세 상세화 — API 입출력 예시 + 에러 코드별 UX 매핑 13종
+- [x] Phase 3 테스트 도입 계획 분리 — `frontend-testing-pipeline.md` exec-plan 신규 생성
+- [x] 본 문서를 `completed/`로 이동 + `completed/index.md`에 등록
 
 ### 현재 검증 상태
 

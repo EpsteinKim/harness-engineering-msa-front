@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { eventsApi } from '../api/api';
 import { ApiError, type EventSummaryResponse } from '../api/types';
+import { usePolling } from '../hooks/usePolling';
 
 const posterGradients = [
     'from-rose-500 via-fuchsia-500 to-indigo-600',
@@ -27,36 +28,15 @@ function formatDate(raw: string): { month: string; day: string; weekday: string 
 }
 
 export default function Events() {
-    const [events, setEvents] = useState<EventSummaryResponse[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const data = await eventsApi.list('OPEN');
-                if (cancelled) return;
-                setEvents(data);
-            } catch (e) {
-                if (cancelled) return;
-                setError(e instanceof ApiError ? e.message : '이벤트 목록을 불러오지 못했습니다');
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const fetcher = useCallback(() => eventsApi.list('OPEN'), []);
+    const { data, loading, error } = usePolling<EventSummaryResponse[]>(fetcher, 30_000);
+    const events = data ?? [];
 
     if (loading) return <p className="text-slate-500">불러오는 중...</p>;
-    if (error) {
+    if (error && events.length === 0) {
         return (
             <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-                {error}
+                {error instanceof ApiError ? error.message : '이벤트 목록을 불러오지 못했습니다'}
             </div>
         );
     }

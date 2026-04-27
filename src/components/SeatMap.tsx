@@ -1,20 +1,32 @@
 import { memo, useMemo } from 'react';
-import type { SeatMapEntry, SeatCacheStatus } from '../api/types';
+import type { SeatMapEntry, SeatCacheStatus, SeatSelectionType } from '../api/types';
 
 interface Props {
     seats: SeatMapEntry[];
     selectedSeatId?: number | null;
+    seatSelectionType?: SeatSelectionType;
     onSelect?: (seat: SeatMapEntry) => void;
 }
+
+const RESERVED_CLASS =
+    'bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-700 dark:text-slate-400 dark:border-slate-600';
 
 const statusClass: Record<SeatCacheStatus, string> = {
     AVAILABLE:
         'bg-blue-100 text-blue-900 border-blue-200 hover:enabled:bg-blue-200 dark:bg-blue-900 dark:text-blue-200 dark:border-blue-800 dark:hover:enabled:bg-blue-800',
-    HELD: 'bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-900 dark:text-amber-200 dark:border-amber-800',
-    RESERVED: 'bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-700 dark:text-slate-400 dark:border-slate-600',
+    PAYMENT_PENDING:
+        'bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-900 dark:text-amber-200 dark:border-amber-800',
+    RESERVED: RESERVED_CLASS,
 };
 
-function SeatMap({ seats, selectedSeatId, onSelect }: Props) {
+function cellClass(status: SeatCacheStatus, seatSelectionType: SeatSelectionType | undefined): string {
+    if (status === 'PAYMENT_PENDING' && seatSelectionType !== 'SEAT_PICK') {
+        return RESERVED_CLASS;
+    }
+    return statusClass[status];
+}
+
+function SeatMap({ seats, selectedSeatId, seatSelectionType, onSelect }: Props) {
     const grouped = useMemo(() => {
         const by: Record<string, SeatMapEntry[]> = {};
         for (const s of seats) {
@@ -45,6 +57,7 @@ function SeatMap({ seats, selectedSeatId, onSelect }: Props) {
                                 key={seat.seatId}
                                 seat={seat}
                                 selected={selectedSeatId === seat.seatId}
+                                seatSelectionType={seatSelectionType}
                                 onSelect={onSelect}
                             />
                         ))}
@@ -58,10 +71,11 @@ function SeatMap({ seats, selectedSeatId, onSelect }: Props) {
 interface SeatCellProps {
     seat: SeatMapEntry;
     selected: boolean;
+    seatSelectionType: SeatSelectionType | undefined;
     onSelect?: (seat: SeatMapEntry) => void;
 }
 
-const SeatCell = memo(function SeatCell({ seat, selected, onSelect }: SeatCellProps) {
+const SeatCell = memo(function SeatCell({ seat, selected, seatSelectionType, onSelect }: SeatCellProps) {
     const disabled = seat.status !== 'AVAILABLE' || !onSelect;
     return (
         <button
@@ -72,7 +86,7 @@ const SeatCell = memo(function SeatCell({ seat, selected, onSelect }: SeatCellPr
             className={[
                 'rounded-md border px-1 py-2 text-xs font-semibold transition-colors',
                 'disabled:cursor-not-allowed disabled:opacity-70',
-                statusClass[seat.status],
+                cellClass(seat.status, seatSelectionType),
                 selected ? 'outline outline-2 outline-offset-1 outline-blue-600 ring-2 ring-blue-600/20' : '',
             ].filter(Boolean).join(' ')}
         >

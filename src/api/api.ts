@@ -4,8 +4,10 @@ import type {
     EventStatus,
     EventSummaryResponse,
     MyReservationItem,
-    PaymentOrchestrationResult,
+    PayResult,
     PaymentRequest,
+    SagaStatusResponse,
+    QueuePositionResponse,
     ReservationRequest,
     SeatMapEntry,
     SectionAvailabilityResponse,
@@ -15,10 +17,10 @@ import type {
 
 export const eventsApi = {
     list: (status: EventStatus = 'OPEN') =>
-        apiFetch<EventSummaryResponse[]>(`/api/v1/reservations/events?status=${status}`),
+        apiFetch<EventSummaryResponse[]>(`/api/v1/events?status=${status}`),
 
     get: (eventId: number | string) =>
-        apiFetch<EventSummaryResponse>(`/api/v1/reservations/events/${eventId}`),
+        apiFetch<EventSummaryResponse>(`/api/v1/events/${eventId}`),
 };
 
 export const seatsApi = {
@@ -43,11 +45,17 @@ export const reservationsApi = {
             method: 'DELETE',
         }),
 
+    queuePosition: (eventId: number | string, userId: string) =>
+        apiFetch<QueuePositionResponse>(`/api/v1/reservations/queue/${eventId}/${userId}`),
+
     pay: (body: PaymentRequest) =>
-        apiFetch<PaymentOrchestrationResult>('/api/v1/reservations/pay', {
+        apiFetch<PayResult>('/api/v1/reservations/pay', {
             method: 'POST',
             body: JSON.stringify(body),
         }),
+
+    sagaStatus: (sagaId: number) =>
+        apiFetch<SagaStatusResponse>(`/api/v1/reservations/saga/${sagaId}`),
 
     my: (userId: number | string) =>
         apiFetch<MyReservationItem[]>(`/api/v1/reservations/my?userId=${userId}`),

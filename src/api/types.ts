@@ -35,7 +35,7 @@ export class ApiError extends Error {
 export type EventStatus = 'OPEN' | 'CLOSED';
 export type SeatSelectionType = 'SECTION_SELECT' | 'SEAT_PICK';
 export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
-export type SeatCacheStatus = 'AVAILABLE' | 'HELD' | 'RESERVED';
+export type SeatCacheStatus = 'AVAILABLE' | 'PAYMENT_PENDING' | 'RESERVED';
 
 export interface EventSummaryResponse {
     id: number;
@@ -88,17 +88,33 @@ export interface EnqueueResponse {
     position: number | null;
 }
 
+export interface QueuePositionResponse {
+    position: number | null;
+    inQueue: boolean;
+}
+
 export interface PaymentRequest {
     userId: number;
     eventId: number;
     method: string;
 }
 
-export interface PaymentOrchestrationResult {
-    success: boolean;
+export interface PayResult {
+    seatId: number;
+    sagaId: number;
+}
+
+export type SagaStep = 'SEAT_HELD' | 'PAYMENT_CREATED' | 'PAYMENT_PROCESSING' | 'COMPLETED' | 'COMPENSATED';
+export type SagaStatus = 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
+
+export interface SagaStatusResponse {
+    sagaId: number;
+    eventId: number;
+    userId: number;
     seatId: number;
     paymentId: number | null;
-    message: string;
+    step: SagaStep;
+    status: SagaStatus;
 }
 
 export interface UserResponse {

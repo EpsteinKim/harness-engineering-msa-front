@@ -34,6 +34,8 @@ npm run dev       # 개발 서버 실행 (http://localhost:5173)
 npm run build     # 타입 체크 + 프로덕션 빌드
 npm run lint      # ESLint 검사
 npm run preview   # 빌드 결과물 미리보기
+npm run test      # Vitest 워치 모드
+npm run test:ci   # Vitest 단일 실행 (CI용)
 ```
 
 ## 프로젝트 구조
@@ -41,9 +43,11 @@ npm run preview   # 빌드 결과물 미리보기
 ```
 src/
 ├── api/
-│   ├── client.ts              # apiFetch 내부 유틸 — ApiResponse<T> 언래핑 + ApiError throw
+│   ├── client.ts              # apiFetch 내부 유틸 — ApiResponse<T> 언래핑 + GET dedup + 10초 타임아웃 + ApiError throw
 │   ├── api.ts                 # 모든 엔드포인트 함수 (eventsApi/seatsApi/reservationsApi/usersApi)
 │   └── types.ts               # ApiResponse, ApiError, 요청/응답 DTO, ErrorCode 유니언
+├── hooks/
+│   └── usePolling.ts          # 범용 폴링 훅 (지수 백오프 + jitter + maxAttempts)
 ├── components/
 │   ├── Layout.tsx             # 공통 레이아웃 (헤더 네비 + <Outlet>)
 │   ├── UserContext.tsx        # UserProvider (localStorage 지속)
@@ -53,11 +57,14 @@ src/
 │   ├── SeatMap.tsx            # 섹션별 좌석 그리드 (AVAILABLE/HELD/RESERVED)
 │   └── SectionList.tsx        # 섹션 잔여석 카드 리스트
 ├── pages/
-│   ├── Events.tsx             # 진행 중 이벤트 포스터 카드 (랜딩)
-│   ├── EventDetail.tsx        # STAGE 인디케이터 + 섹션/좌석 선택 + 스티키 액션바
-│   ├── Reserve.tsx            # 스텝퍼 + 티켓 스터브 요약 + 결제 플로우
+│   ├── Events.tsx             # 진행 중 이벤트 포스터 카드 (랜딩, 30초 폴링)
+│   ├── EventDetail.tsx        # STAGE 인디케이터 + 섹션/좌석 선택 + 10초 좌석 맵 폴링
+│   ├── Reserve.tsx            # 예매 확인 + 대기열 등록
+│   ├── WaitingRoom.tsx        # 좌석 배정 대기 (3초 큐 폴링)
+│   ├── PaymentPage.tsx        # HOLD 카운트다운 + 결제 + 결과 폴링
 │   ├── MyReservations.tsx     # 티켓 스텁 카드 리스트
-│   └── Profile.tsx            # 사용자 조회/수정
+│   ├── Profile.tsx            # 사용자 조회/수정
+│   └── NotFound.tsx           # 404 와일드카드
 └── main.tsx
 ```
 
@@ -70,8 +77,11 @@ src/
 | `/`, `/events` | Events |
 | `/events/:eventId` | EventDetail |
 | `/events/:eventId/reserve` | Reserve |
+| `/events/:eventId/waiting` | WaitingRoom |
+| `/events/:eventId/pay` | PaymentPage |
 | `/my` | MyReservations |
 | `/users/:id` | Profile |
+| `*` | NotFound |
 
 ## 백엔드 연동
 
@@ -94,7 +104,8 @@ VITE_API_BASE=https://api.example.com   # 프리뷰/프로덕션 용
   3. 페이지는 함수명으로 호출 (`await eventsApi.list('OPEN')`)
 - 경로·쿼리 조합 로직(예: 선택적 `section` 파라미터)은 `api.ts` 함수 안에서 처리하고 호출부에는 노출하지 않는다.
 - 오류 처리는 `ApiError`를 `catch`해 `message` / `code`로 분기한다. 페이지에서 HTTP 상태를 직접 다루지 않는다.
-- **GET 요청은 `apiFetch` 내부에서 in-flight dedup된다.** 같은 path의 GET이 이미 진행 중이면 동일 Promise를 반환하므로 `<StrictMode>`의 이중 이펙트 실행이나 동일 경로 병렬 호출이 중복 HTTP 요청을 만들지 않는다. POST/PATCH/DELETE는 의도된 중복일 수 있어 dedup 대상이 아니다 — 버튼 이중 클릭 방지는 호출부에서 `busy` 플래그로 처리한다.
+- **GET 요청은 `apiFetch` 내부에서 in-flight dedup된다.** 같은 path의 GET이 이미 진행 중이면 동일 Promise를 반환하므로 `<StrictMode>`의 이중 이펙트 실행이나 동일 경로 병렬 호출이 중복 HTTP 요청을 만들지 않는다. POST/PATCH/DELETE는 의도된 중복일 수 있어 dedup 대상이 아니다 — 버튼 이중 클릭 방지는 호출부에서 `useRef` 동기 가드 + `busy` 상태 플래그로 처리한다.
+- **요청 타임아웃**: `apiFetch`는 `AbortController` 기반 10초 타임아웃이 내장되어 있다. 호출자가 `init.signal`을 직접 넘기면 타임아웃을 추가하지 않는다.
 
 ```ts
 // 예시 — 페이지 내부
